@@ -1,57 +1,43 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { extname, relative, resolve, sep } from 'node:path'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 
-const distDirectory = resolve('dist')
 const serverDirectory = resolve('dist/server')
-const contentTypes = {
-  '.css': 'text/css; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-}
 
-async function collectFiles(directory) {
-  const entries = await readdir(directory, { withFileTypes: true })
-  const files = []
-
-  for (const entry of entries) {
-    if (entry.name === 'server' || entry.name === '.openai') continue
-
-    const absolutePath = resolve(directory, entry.name)
-    if (entry.isDirectory()) {
-      files.push(...(await collectFiles(absolutePath)))
-      continue
-    }
-
-    const route = `/${relative(distDirectory, absolutePath).split(sep).join('/')}`
-    const body = await readFile(absolutePath, 'utf8')
-    files.push([route, { body, contentType: contentTypes[extname(entry.name)] ?? 'text/plain; charset=utf-8' }])
-  }
-
-  return files
-}
-
-const files = await collectFiles(distDirectory)
-const serializedFiles = JSON.stringify(files)
-
+await Promise.all([
+  rm(resolve('dist/assets'), { recursive: true, force: true }),
+  rm(resolve('dist/index.html'), { force: true }),
+])
 await mkdir(serverDirectory, { recursive: true })
 await writeFile(
   resolve(serverDirectory, 'index.js'),
-  `const files = new Map(${serializedFiles})
+  `export default {
+  async fetch(request, env) {
+    const response = await env.ASSETS.fetch(request)
 
-export default {
-  async fetch(request) {
-    const url = new URL(request.url)
-    const file = files.get(url.pathname) ?? files.get('/index.html')
-    const headers = {
-      'content-type': file.contentType,
-      'cache-control': url.pathname.startsWith('/assets/')
-        ? 'public, max-age=31536000, immutable'
-        : 'no-cache',
+    if (response.status !== 404) {
+      return response
     }
 
-    return new Response(request.method === 'HEAD' ? null : file.body, { status: 200, headers })
+    const url = new URL(request.url)
+    url.pathname = '/index.html'
+    return env.ASSETS.fetch(new Request(url, request))
   },
 }\n`,
+)
+
+await writeFile(
+  resolve(serverDirectory, 'wrangler.json'),
+  `${JSON.stringify(
+    {
+      name: 'sfzn-ai-mobile',
+      compatibility_date: '2026-05-15',
+      compatibility_flags: ['nodejs_compat'],
+      main: 'index.js',
+      no_bundle: true,
+      rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] }],
+      assets: { directory: '../client' },
+    },
+    null,
+    2,
+  )}\n`,
 )
