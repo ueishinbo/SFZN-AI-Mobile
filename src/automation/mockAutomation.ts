@@ -1,6 +1,7 @@
 export type TaskStatus = 'active' | 'paused' | 'completed'
 export type RunStatus = 'queued' | 'running' | 'success' | 'failed' | 'cancelled'
 export type RunTrigger = 'scheduled' | 'manual' | 'rerun'
+export type TaskMode = '普通模式' | '高级模式' | '专业模式'
 
 export type PeriodicSchedule = {
   mode: 'periodic'
@@ -30,6 +31,7 @@ export type AutomationTask = {
   status: TaskStatus
   schedule: AutomationSchedule
   model: string
+  taskMode: TaskMode
   skills: string[]
   nextRunAt: string | null
   updatedAt: string
@@ -41,6 +43,7 @@ export type AutomationRun = {
   taskName: string
   prompt: string
   model: string
+  taskMode: TaskMode
   skills: string[]
   scheduleSummary: string
   status: RunStatus
@@ -59,6 +62,12 @@ export const modelOptions = [
   '商飞大模型 L1-S1',
   '商飞大模型 L1-S2',
   '商飞大模型 G',
+]
+
+export const taskModeOptions: TaskMode[] = [
+  '普通模式',
+  '高级模式',
+  '专业模式',
 ]
 
 export const skillOptions = [
@@ -88,6 +97,7 @@ export const seedTasks: AutomationTask[] = [
     status: 'active',
     schedule: { mode: 'periodic', frequency: 'daily', time: '09:00', weekdays: [1], dayOfMonth: 1 },
     model: '商飞大模型 L1-S1',
+    taskMode: '普通模式',
     skills: ['适航信息检索', '风险摘要'],
     nextRunAt: atFutureTime(16),
     updatedAt: atPastTime(2),
@@ -99,6 +109,7 @@ export const seedTasks: AutomationTask[] = [
     status: 'active',
     schedule: { mode: 'periodic', frequency: 'weekly', time: '10:00', weekdays: [1], dayOfMonth: 1 },
     model: '商飞大模型 L1-S1',
+    taskMode: '高级模式',
     skills: ['供应链风险分析'],
     nextRunAt: atFutureTime(42),
     updatedAt: atPastTime(20),
@@ -110,6 +121,7 @@ export const seedTasks: AutomationTask[] = [
     status: 'paused',
     schedule: { mode: 'periodic', frequency: 'weekly', time: '17:30', weekdays: [5], dayOfMonth: 1 },
     model: '商飞大模型 G',
+    taskMode: '专业模式',
     skills: ['材料生成', '会议纪要整理'],
     nextRunAt: null,
     updatedAt: atPastTime(50),
@@ -152,6 +164,7 @@ export const seedRuns: AutomationRun[] = [
     taskName: '每日适航动态推送',
     prompt: seedTasks[0].prompt,
     model: seedTasks[0].model,
+    taskMode: seedTasks[0].taskMode,
     skills: seedTasks[0].skills,
     scheduleSummary: scheduleSummary(seedTasks[0].schedule),
     status: 'success',
@@ -168,6 +181,7 @@ export const seedRuns: AutomationRun[] = [
     taskName: 'AOG供应商风险周报',
     prompt: seedTasks[1].prompt,
     model: seedTasks[1].model,
+    taskMode: seedTasks[1].taskMode,
     skills: seedTasks[1].skills,
     scheduleSummary: scheduleSummary(seedTasks[1].schedule),
     status: 'success',
@@ -184,6 +198,7 @@ export const seedRuns: AutomationRun[] = [
     taskName: '型号例会材料准备',
     prompt: seedTasks[2].prompt,
     model: seedTasks[2].model,
+    taskMode: seedTasks[2].taskMode,
     skills: seedTasks[2].skills,
     scheduleSummary: scheduleSummary(seedTasks[2].schedule),
     status: 'failed',
@@ -207,6 +222,13 @@ export function loadStoredList<T>(key: string, fallback: T[]): T[] {
 
 export function saveStoredList<T>(key: string, value: T[]) {
   window.localStorage.setItem(key, JSON.stringify(value))
+}
+
+export function withDefaultTaskMode<T extends { taskMode?: TaskMode }>(value: T): T & { taskMode: TaskMode } {
+  return {
+    ...value,
+    taskMode: taskModeOptions.includes(value.taskMode as TaskMode) ? value.taskMode as TaskMode : taskModeOptions[0],
+  }
 }
 
 export function scheduleSummary(schedule: AutomationSchedule): string {

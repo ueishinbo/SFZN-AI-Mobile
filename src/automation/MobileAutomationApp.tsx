@@ -42,12 +42,15 @@ import {
   seedRuns,
   seedTasks,
   skillOptions,
+  taskModeOptions,
   TASKS_STORAGE_KEY,
   triggerLabel,
   type AutomationRun,
   type AutomationSchedule,
   type AutomationTask,
   type RunStatus,
+  type TaskMode,
+  withDefaultTaskMode,
 } from './mockAutomation'
 import './mobileAutomation.css'
 
@@ -75,6 +78,7 @@ const createDraft = (): AutomationTask => ({
   status: 'active',
   schedule: { ...defaultSchedule },
   model: modelOptions[0],
+  taskMode: taskModeOptions[0],
   skills: [],
   nextRunAt: null,
   updatedAt: new Date().toISOString(),
@@ -89,8 +93,8 @@ function sortTasks(items: AutomationTask[]) {
 }
 
 function MobileAutomationApp() {
-  const [tasks, setTasks] = useState<AutomationTask[]>(() => loadStoredList(TASKS_STORAGE_KEY, seedTasks))
-  const [runs, setRuns] = useState<AutomationRun[]>(() => loadStoredList(RUNS_STORAGE_KEY, seedRuns))
+  const [tasks, setTasks] = useState<AutomationTask[]>(() => loadStoredList(TASKS_STORAGE_KEY, seedTasks).map(withDefaultTaskMode))
+  const [runs, setRuns] = useState<AutomationRun[]>(() => loadStoredList(RUNS_STORAGE_KEY, seedRuns).map(withDefaultTaskMode))
   const [screen, setScreen] = useState<Screen>('home')
   const [activeTab, setActiveTab] = useState<ActiveTab>('tasks')
   const [query, setQuery] = useState('')
@@ -174,6 +178,7 @@ function MobileAutomationApp() {
       taskName: task.name,
       prompt: task.prompt,
       model: task.model,
+      taskMode: task.taskMode,
       skills: task.skills,
       scheduleSummary: scheduleSummary(task.schedule),
       status: 'queued',
@@ -675,6 +680,13 @@ function TaskForm({ initialTask, onCancel, onSave }: { initialTask: AutomationTa
         </section>
 
         <section className="form-section">
+          <label htmlFor="task-mode">模式选择 <em>*</em></label>
+          <select id="task-mode" value={draft.taskMode} onChange={(event) => setDraft({ ...draft, taskMode: event.target.value as TaskMode })}>
+            {taskModeOptions.map((mode) => <option key={mode}>{mode}</option>)}
+          </select>
+        </section>
+
+        <section className="form-section">
           <label>技能</label>
           <div className="skill-grid">
             {skillOptions.map((skill) => (
@@ -785,6 +797,7 @@ function RunDetail({
           <div><dt>开始时间</dt><dd>{formatDateTime(run.startedAt)}</dd></div>
           <div><dt>完成时间</dt><dd>{formatDateTime(run.finishedAt)}</dd></div>
           <div><dt>模型</dt><dd>{run.model}</dd></div>
+          <div><dt>模式</dt><dd>{run.taskMode}</dd></div>
         </dl>
 
         {active && (
